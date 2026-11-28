@@ -69,6 +69,7 @@ import { QuickRepliesButton, StoryExportsButton, TrimButton } from "./AssistPane
 import { onHelperChange, registerHelperFlush, setHelperContext } from "../../lib/helperBus";
 import ModelChip from "../shared/ModelChip";
 import ModelPicker from "../shared/ModelPicker";
+import WikiUrlInput from "../shared/WikiUrlInput";
 import { useModelChoice } from "../../lib/modelChoice";
 import SelectMenu from "../shared/SelectMenu";
 import { AdvancedWI, BudgetMeter, EntryHints, LinksPanel, SimulatorPanel, TrashPanel, ENTRY_TOKEN_SOFT_LIMIT } from "./LoreTools";
@@ -532,12 +533,12 @@ export default function LoreStudio({ url, setUrl, t = {}, showToast, focus, clea
       {/* Actions: Generate / New entry on the left, Tools / Export / Trash on the right (menus) */}
       <div className="sui-toolbar">
         {crawlMode === "single" && (
-          <input
+          <WikiUrlInput
             value={url}
-            onChange={e => setUrl(e.target.value)}
-            placeholder={t.urlPlaceholder || "Paste a wiki URL"}
-            aria-label="Wiki URL"
-            style={{ ...inputStyle, flex: "1 1 200px", minWidth: 0, width: "auto", padding: "9px 12px" }}
+            onChange={setUrl}
+            placeholder={t.urlPlaceholder || "Paste a wiki URL, or type a wiki's name"}
+            style={{ flex: "1 1 200px" }}
+            inputStyle={{ ...inputStyle, width: "100%", padding: "9px 12px" }}
           />
         )}
         <SignalMenu primary label={loading ? (t.working || "Working...").toUpperCase() : "⟳ " + (t.generateMenu || "GENERATE")}>

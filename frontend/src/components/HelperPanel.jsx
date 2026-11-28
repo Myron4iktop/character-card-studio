@@ -265,15 +265,15 @@ export default function HelperPanel({ studio, onOpen }) {
   const where = ctx?.label ? `${STUDIO_NAME[studio]} / ${ctx.label}` : STUDIO_NAME[studio];
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} aria-label="Open the helper"
+      <button type="button" className="ccs-helper-bar" onClick={() => setOpen(true)} aria-label="Open the helper"
         title="SCRIBE-01: ask for a new card, lorebook entries, or how something in SillyTavern works (Ctrl+/)"
         style={{ position: "fixed", left: 24, right: 24, bottom: 6, height: BAR_H - 6, zIndex: 240, display: "flex", alignItems: "center", gap: 12,
           padding: "0 16px", background: CONSOLE_BG, color: INK, border: "1px solid transparent", fontFamily: "inherit",
           fontSize: 12, letterSpacing: "0.22em", cursor: "pointer", textAlign: "left" }}>
         <span className="sui-diamond" aria-hidden="true" />
         <span style={{ fontWeight: 500 }}>SCRIBE-01</span>
-        <span style={{ opacity: 0.72 }}>:: ASK FOR A CARD, ENTRIES OR ADVICE</span>
-        <span style={{ marginLeft: "auto", opacity: 0.72 }}>{openCount ? `${openCount} CHANGE${openCount > 1 ? "S" : ""} · ` : ""}CTRL+/ ▴</span>
+        <span className="ccs-helper-hint" style={{ opacity: 0.72 }}>:: ASK FOR A CARD, ENTRIES OR ADVICE</span>
+        <span className="ccs-helper-keys" style={{ marginLeft: "auto", opacity: 0.72 }}>{openCount ? `${openCount} CHANGE${openCount > 1 ? "S" : ""} · ` : ""}CTRL+/ ▴</span>
       </button>
     );
   }

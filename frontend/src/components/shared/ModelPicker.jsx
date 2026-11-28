@@ -105,9 +105,9 @@ export default function ModelPicker({ provider, model, onProvider, onModel, t = 
         </div>
 
         {open && (
-          <div role="listbox" style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 500,
-            background: "var(--signal-bg-panel)", border: "1px solid var(--signal-border)", borderTop: "none",
-            maxHeight: "min(360px, 55vh)", overflowY: "auto", overscrollBehavior: "contain" }}>
+          // In the page flow, not floating: inside the chip's panel a floating list was clipped by the panel
+          <div role="listbox" style={{ background: "var(--signal-bg-panel)", border: "1px solid var(--signal-border)",
+            borderTop: "none", maxHeight: "min(360px, 50vh)", overflowY: "auto", overscrollBehavior: "contain" }}>
             {loading && <div style={dim}>Loading {provider === "openrouter" ? "OpenRouter" : provider === "nanogpt" ? "NanoGPT" : "local"} models…</div>}
             {error && (
               <div style={{ ...dim, color: "var(--signal-error, #a33)" }}>

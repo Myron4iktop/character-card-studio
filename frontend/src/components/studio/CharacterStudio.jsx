@@ -77,6 +77,7 @@ import { getGreetingStyle, setGreetingStyle } from "../../lib/greetingStyle";
 import SignalMenu, { MenuItem, MenuLabel, MenuSep } from "../shared/SignalMenu";
 import ModelChip from "../shared/ModelChip";
 import ModelPicker from "../shared/ModelPicker";
+import WikiUrlInput from "../shared/WikiUrlInput";
 import { useModelChoice } from "../../lib/modelChoice";
 import SelectMenu from "../shared/SelectMenu";
 import { countTokens as estTokens } from "../../lib/tokens";
@@ -828,14 +829,13 @@ export default function CharacterStudio({
     <>
       {/* Toolbar: URL, making a card, New / Tools menus, the model chip, Export (pinned under the tabs while scrolling) */}
       <div className="sui-toolbar">
-        <input
+        <WikiUrlInput
           value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="Paste a wiki URL"
-          aria-label="Wiki URL"
-          style={{
-            flex: "1 1 200px",
-            minWidth: 0,
+          onChange={setUrl}
+          onSubmit={() => { if (!loading && url.trim()) handleScrape(); }}
+          placeholder={t.wikiUrlPlaceholder || "Paste a wiki URL, or type a wiki's name"}
+          style={{ flex: "1 1 200px" }}
+          inputStyle={{
             padding: "9px 12px",
             border: "1px solid var(--signal-border)",
             background: "var(--signal-bg-field)",
@@ -1203,7 +1203,7 @@ export default function CharacterStudio({
           {!card ? (
             <div style={{ color: "var(--signal-text-dim)" }}>Generate a card to begin.</div>
           ) : (
-            <div
+            <div className="ccs-field-grid"
               style={{
                 display: "grid",
                 gridTemplateColumns: characterViewMode === "structured" ? "minmax(290px, 1.15fr) minmax(0, 1.5fr)" : "minmax(160px, 0.9fr) minmax(0, 1.7fr)",

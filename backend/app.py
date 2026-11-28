@@ -625,6 +625,8 @@ from bundle_routes import register_bundle_routes   # project bundles (.zip expor
 register_bundle_routes(app)
 from search_routes import register_search_routes   # one search box across cards, lore and TEXT
 register_search_routes(app)
+from wiki_suggest import register_wiki_suggest      # suggestions while typing a wiki URL
+register_wiki_suggest(app)
 from story_tools import register_story_tools   # chapters per entity, mentions, prose scan
 register_story_tools(app)
 from assist_tools import register_assist_tools   # trim to a target size, character interview

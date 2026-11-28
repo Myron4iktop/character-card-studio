@@ -1,0 +1,36 @@
+/*
+ * mobile.css — phone-width fixes (the Android build's WebView, or any narrow browser window).
+ * Kept in its own file so merging upstream releases rarely touches it. Many components style themselves inline,
+ * hence the !important.
+ */
+@media (max-width: 700px) {
+  /* Nothing may make the page wider than the screen: a wider page is what showed as a white strip on the right
+     (the closed LIBRARY drawer parked just off-screen, the big title, the SCRIBE-01 bar). */
+  html, body { overflow-x: clip; }
+  main.signal-screen { padding: 12px !important; }
+
+  /* Header: smaller title, less air */
+  .sui-header { margin: 8px 0 !important; gap: 10px !important; }
+  .sui-title { font-size: clamp(26px, 9vw, 40px) !important; letter-spacing: 0.18em !important; overflow-wrap: anywhere; }
+  .sui-sub { font-size: 11px !important; letter-spacing: 0.16em !important; }
+
+  /* Tabs: one row that scrolls sideways instead of three pinned rows covering a quarter of the screen */
+  .sui-navbar { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; gap: 6px !important;
+    margin: 0 -12px !important; padding: 6px 12px !important; background: var(--signal-bg); }
+  .sui-navbar::-webkit-scrollbar { display: none; }
+  .sui-navbar > * { flex: 0 0 auto !important; }
+  .sui-navbar button { padding: 8px 10px !important; font-size: 11px !important; letter-spacing: 0.12em !important; }
+
+  /* Character editor: the field list and the editor stack instead of squeezing into two columns */
+  .ccs-field-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .signal-field-label-active, .signal-glitch-label { overflow-wrap: anywhere; }
+
+  /* SCRIBE-01 bar: fits the screen, keeps its name and the open arrow */
+  .ccs-helper-bar { left: 8px !important; right: 8px !important; overflow: hidden; letter-spacing: 0.14em !important;
+    white-space: nowrap; }
+  .ccs-helper-bar .ccs-helper-hint { display: none; }
+
+  /* Menus and popovers never wider than the screen */
+  .sui-menu { max-width: calc(100vw - 24px); }
+  textarea, input, select { max-width: 100%; }
+}

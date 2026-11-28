@@ -23,6 +23,7 @@ import '@fontsource/noto-sans-jp/500.css'
 import '@fontsource/noto-sans-jp/700.css'
 import './index.css'
 import './signal-ui.css'
+import './mobile.css'
 import App from './App.jsx'
 
 createRoot(document.getElementById('root')).render(
