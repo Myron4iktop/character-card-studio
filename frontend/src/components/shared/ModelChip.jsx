@@ -9,7 +9,20 @@ const NAMES = { nanogpt: "NANOGPT", openrouter: "OPENROUTER", local: "LOCAL" };
 
 export default function ModelChip({ provider, model, children, t = {} }) {
   const [open, setOpen] = useState(false);
+  const [shift, setShift] = useState(null);        // px from the chip's left edge, so the panel stays on screen
   const ref = useRef(null);
+
+  function toggle() {
+    if (!open && ref.current) {
+      // Right-aligned to the chip by default; on a narrow screen that pushes it off the left edge.
+      const r = ref.current.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const width = Math.min(340, vw - 32);
+      const left = Math.max(16, Math.min(r.right - width, vw - 16 - width));
+      setShift(left - r.left);
+    }
+    setOpen((v) => !v);
+  }
   useEffect(() => {
     if (!open) return undefined;
     const away = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
@@ -23,11 +36,12 @@ export default function ModelChip({ provider, model, children, t = {} }) {
     <div ref={ref} style={{ position: "relative", display: "inline-flex", minWidth: 0 }}>
       <button type="button" className="sui-chip-btn" aria-haspopup="dialog" aria-expanded={open}
         title={`${t.providerModel || "Provider and model"}: ${NAMES[provider] || provider}${model ? ` / ${model}` : ""}`}
-        onClick={() => setOpen((v) => !v)}>
+        onClick={toggle}>
         <span className="sui-chip-text">{NAMES[provider] || String(provider || "").toUpperCase()} · {String(short).toUpperCase()}</span> ▾
       </button>
       {open && (
-        <div role="dialog" aria-label={t.providerModel || "Provider and model"} className="sui-menu sui-chip-pop">
+        <div role="dialog" aria-label={t.providerModel || "Provider and model"} className="sui-menu sui-chip-pop"
+          style={shift === null ? undefined : { left: `${shift}px`, right: "auto" }}>
           <div className="sui-menu-label" style={{ padding: "0 0 6px" }}>{t.providerModel || "Provider and model"}</div>
           {children}
         </div>

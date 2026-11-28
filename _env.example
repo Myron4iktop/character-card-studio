@@ -8,7 +8,7 @@ NANOGPT_MODEL=deepseek/deepseek-v4.1-flash
 
 # OpenRouter
 OPENROUTER_API_KEY=
-OPENROUTER_MODEL=openai/gpt-4o-mini
+OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash-1017
 
 # Local / OpenAI-compatible server (LM Studio, Ollama, KoboldCPP, ...)
 LOCAL_OPENAI_BASE_URL=http://localhost:1234/v1

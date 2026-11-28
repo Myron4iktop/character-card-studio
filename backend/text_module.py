@@ -62,7 +62,7 @@ from flask import Blueprint, jsonify, request
 from database import (_conn, create_lore_project, create_or_update_card, get_card, list_lore_projects,
                       save_lore_entry, save_source)
 from preview import build_export_card_json, character_book_from_items, normalise_lore_items
-from generator import _request, request_text, text_of, list_of, number_of, tidy_card
+from generator import _resolve_provider, _request, request_text, text_of, list_of, number_of, tidy_card
 
 
 def _ask_text(provider, model, prompt, system, key):
@@ -1399,7 +1399,7 @@ def api_text_extract(pid):
     if not r:
         return jsonify({"error": "Not found"}), 404
     body = request.get_json(force=True) or {}
-    provider = body.get("provider", "nanogpt")
+    provider = _resolve_provider(body.get("provider") or "")
     model = body.get("model", "")
     condense = bool(body.get("condense", True))
     force = bool(body.get("force", False))
@@ -2218,7 +2218,7 @@ def api_text_recap_ai(pid):
     if not r:
         return jsonify({"error": "Not found"}), 404
     d = request.get_json(force=True) or {}
-    provider, model = d.get("provider", "nanogpt"), d.get("model", "")
+    provider, model = _resolve_provider(d.get("provider") or ""), d.get("model", "")
     upto = int(d["upto"]) if d.get("upto") is not None else (r["recap_upto"] if r["recap_upto"] is not None else -1)
     labels = _chunk_labels(r)
     conn = _conn()
@@ -2555,7 +2555,7 @@ def api_text_narrator(pid):
     if not r:
         return jsonify({"error": "Not found"}), 404
     d = request.get_json(force=True) or {}
-    provider, model = d.get("provider", "nanogpt"), d.get("model", "")
+    provider, model = _resolve_provider(d.get("provider") or ""), d.get("model", "")
     items, upto = _lore_items(pid)
     recap = next((it["content"] for it in items if it["title"] == "Story So Far"), "")
     ents = _entities(pid)
@@ -2741,7 +2741,7 @@ def api_text_critique(pid):
     if not r:
         return jsonify({"error": "Not found"}), 404
     d = request.get_json(force=True) or {}
-    provider, model = d.get("provider", "nanogpt"), d.get("model", "")
+    provider, model = _resolve_provider(d.get("provider") or ""), d.get("model", "")
     focus = str(d.get("focus") or "").strip()
     chunks = json.loads(r["chunks_json"] or "[]")
     pick = {int(i) for i in (d.get("chunks") or []) if str(i).isdigit()}

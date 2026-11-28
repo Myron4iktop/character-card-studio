@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from flask import Blueprint, jsonify, request
 
 import text_module as T
-from generator import number_of, request_text, text_of
+from generator import _resolve_provider, number_of, request_text, text_of
 
 bp = Blueprint("critic_tools", __name__)
 
@@ -74,7 +74,7 @@ def api_sweep(pid):
     if not r:
         return jsonify({"error": "Not found"}), 404
     d = request.get_json(force=True) or {}
-    provider, model = d.get("provider", "nanogpt"), d.get("model", "")
+    provider, model = _resolve_provider(d.get("provider") or ""), d.get("model", "")
     chunks = json.loads(r["chunks_json"] or "[]")
     if not chunks:
         return jsonify({"error": "Nothing to score: load a text first."}), 400
@@ -178,7 +178,7 @@ def api_rewrite(pid):
     user = (f"PROBLEM AND FIX: {fix or 'Improve this passage as a strict editor would.'}\n"
             f"LINE IT IS ABOUT: {quote}\n\nPASSAGE:\n{passage}")
     try:
-        res = request_text(d.get("provider", "nanogpt"), d.get("model", ""), user, REWRITE_SYSTEM, "rewrite",
+        res = request_text(_resolve_provider(d.get("provider") or ""), d.get("model", ""), user, REWRITE_SYSTEM, "rewrite",
                            call=lambda *a, **k: T._request(*a, **k))
     except Exception as e:
         return jsonify({"error": f"The model call failed: {str(e)[:200]}"}), 502

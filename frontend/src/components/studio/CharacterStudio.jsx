@@ -42,7 +42,6 @@
  * handleSaveCard()        Saves current card to DB, triggers flash
  * handleExportCard()      Exports card JSON (natural or structured)
  * handleRegenerateField() Regenerates a single field with optional prompt
- * loadModels(provider)    Fetches model list for the current provider
  *
  * PROPS
  * -----
@@ -77,6 +76,8 @@ import { onHelperChange, registerHelperFlush, setHeaderLink, setHelperContext } 
 import { getGreetingStyle, setGreetingStyle } from "../../lib/greetingStyle";
 import SignalMenu, { MenuItem, MenuLabel, MenuSep } from "../shared/SignalMenu";
 import ModelChip from "../shared/ModelChip";
+import ModelPicker from "../shared/ModelPicker";
+import { useModelChoice } from "../../lib/modelChoice";
 import SelectMenu from "../shared/SelectMenu";
 import { countTokens as estTokens } from "../../lib/tokens";
 import {
@@ -88,11 +89,9 @@ import {
   startBatchGenerate,
   startScrape,
   newBlankCard,
-  fetchModels,
   getImageProxyUrl,
   exportCardV2,
   listLoreProjects,
-  getPresets,
   renameCard,
   scanCardProse, setCardImage, uploadImage, loadCard, importCard } from "../../lib/api";
 
@@ -198,7 +197,6 @@ export default function CharacterStudio({
   const [attachLore, setAttachLore] = useState("");
   useEffect(() => {
     listLoreProjects().then((p) => setLoreProjects(p || [])).catch(() => {});
-    getPresets().then((p) => { if (p?.card?.model) { setProvider(p.card.provider || "nanogpt"); setModel(p.card.model); } }).catch(() => {});
   }, []);
   useEffect(() => {
     let v = "";
@@ -229,13 +227,7 @@ export default function CharacterStudio({
     try { if (cardId) localStorage.setItem(`ccs-card-lore-${cardId}`, v); } catch { /* storage blocked: this session only */ }
   }
   const [mainJob, setMainJob] = useState(null);
-  const [provider, setProvider] = useState("nanogpt");
-  const [model, setModel] = useState("");
-  const [modelList, setModelList] = useState([]);
-  const [modelSearch, setModelSearch] = useState("");
-  const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
-  const [modelsLoading, setModelsLoading] = useState(false);
-  const modelRef = useRef(null);
+  const { provider, model, setProvider, setModel } = useModelChoice("card", "card");
   const textareaRef = useRef(null);
 
   const [fieldBusy, setFieldBusy] = useState(null);
@@ -258,6 +250,7 @@ export default function CharacterStudio({
   const [genOpen, setGenOpen] = useState(false);
   const [storyPoint, setStoryPoint] = useState("");
   const [userRole, setUserRole] = useState("");
+  const [genInstructions, setGenInstructions] = useState("");   // free-form note to the model, e.g. a deliberate change from canon
   const [tokenTarget, setTokenTarget] = useState("standard");
   const [cardStyle, setCardStyle] = useState("prose");
   const [deepGen, setDeepGen] = useState(false);
@@ -331,30 +324,6 @@ export default function CharacterStudio({
   });
 
 
-
-  // Close model dropdown when clicking outside
-  useEffect(() => {
-    function handleClick(e) {
-      if (modelRef.current && !modelRef.current.contains(e.target)) {
-        setModelDropdownOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, []);
-
-  async function loadModels(prov) {
-    setModelsLoading(true);
-    setModelList([]);
-    try {
-      const models = await fetchModels(prov);
-      setModelList(models);
-    } catch (e) {
-      console.error("Failed to load models:", e);
-    } finally {
-      setModelsLoading(false);
-    }
-  }
 
   function openRegenModal(fieldName, mode = "field") {
     setRegenModal({
@@ -444,6 +413,7 @@ export default function CharacterStudio({
       const opts = { token_target: tokenTarget, style: cardStyle, deep: deepGen };
       if (storyPoint.trim()) opts.story_point = storyPoint.trim();
       if (userRole.trim()) opts.user_role = userRole.trim();
+      if (genInstructions.trim()) opts.instructions = genInstructions.trim();
       const loreForGen = attachLore || pendingHandoff?.lore_project_id;
       if (loreForGen) opts.lore_project_id = loreForGen;
       setGenWarnings([]); setAudit(null);
@@ -907,164 +877,7 @@ export default function CharacterStudio({
 
         <span aria-hidden="true" className="sui-toolbar-sep" />
         <ModelChip provider={provider} model={model} t={t}>
-          <SelectMenu
-            label="Provider"
-            value={provider}
-            onChange={(v) => { setProvider(v); setModel(""); setModelSearch(""); setModelList([]); }}
-            options={[{ value: "nanogpt", label: "NanoGPT" }, { value: "openrouter", label: "OpenRouter" }, { value: "local", label: "Local (OpenAI-compatible)" }]}
-            width={240}
-            style={{ ...inputStyle, display: "inline-flex", justifyContent: "space-between", gap: 8, fontWeight: 400, letterSpacing: "0.04em" }}
-          />
-
-          {/* Model picker — Signal UI style */}
-          <div ref={modelRef} style={{ position: "relative", minWidth: 260 }}>
-            {/* Trigger input */}
-            <div style={{
-              display: "flex",
-              border: "1px solid var(--signal-border)",
-              background: "var(--signal-bg-field)",
-            }}>
-              <input
-                value={modelDropdownOpen ? modelSearch : (model || "")}
-                onChange={(e) => { setModelSearch(e.target.value); setModel(e.target.value); }}
-                onFocus={() => { setModelDropdownOpen(true); setModelSearch(model || ""); }}
-                placeholder={t.modelOptional || "Model (optional)"}
-                style={{
-                  flex: 1, padding: "12px 10px", border: "none",
-                  background: "transparent", color: "var(--signal-text)",
-                  fontFamily: "inherit", fontSize: "inherit",
-                  outline: "none", minWidth: 0,
-                }}
-              />
-              <button
-                onClick={() => {
-                  if (modelDropdownOpen) { setModelDropdownOpen(false); }
-                  else { setModelDropdownOpen(true); }
-                }}
-                style={{
-                  padding: "0 12px", border: "none",
-                  borderLeft: "1px solid var(--signal-border)",
-                  background: "var(--signal-bg-panel)", cursor: "pointer",
-                  color: "var(--signal-text)", fontSize: 12,
-                }}
-              >
-                {modelDropdownOpen ? "▴" : "▾"}
-              </button>
-            </div>
-
-            {modelDropdownOpen && (
-              <div style={{
-                position: "absolute", top: "100%", left: 0, right: 0,
-                background: "var(--signal-bg-panel)", border: "1px solid var(--signal-border)",
-                borderTop: "none", zIndex: 500,
-                display: "flex", flexDirection: "column",
-                maxHeight: 340,
-              }}>
-                {/* Search bar */}
-                <div style={{
-                  display: "flex", alignItems: "center", gap: 8,
-                  padding: "8px 12px", borderBottom: "1px solid var(--signal-border)",
-                  background: "var(--signal-bg-mid)",
-                }}>
-                  <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
-                    <circle cx="5.5" cy="5.5" r="4.5" stroke="#888" strokeWidth="1.2"/>
-                    <line x1="9" y1="9" x2="12" y2="12" stroke="#888" strokeWidth="1.2" strokeLinecap="round"/>
-                  </svg>
-                  <input
-                    autoFocus
-                    value={modelSearch}
-                    onChange={(e) => setModelSearch(e.target.value)}
-                    placeholder="Search models..."
-                    style={{
-                      flex: 1, border: "none", background: "transparent",
-                      color: "var(--signal-text)", fontFamily: "inherit", fontSize: 13,
-                      outline: "none",
-                    }}
-                  />
-                </div>
-
-                {/* Fetch button */}
-                <button
-                  onClick={() => loadModels(provider)}
-                  disabled={modelsLoading}
-                  className={modelsLoading ? "signal-fetch-btn signal-fetch-btn-loading" : "signal-fetch-btn"}
-                  style={{
-                    margin: "8px 10px 4px",
-                    padding: "8px 12px",
-                    border: "1px solid var(--signal-border)",
-                    cursor: modelsLoading ? "not-allowed" : "pointer",
-                    fontFamily: "inherit",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    letterSpacing: "0.08em",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 8,
-                  }}
-                >
-                  <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
-                    <circle cx="6.5" cy="6.5" r="5.5" stroke="currentColor" strokeWidth="1"/>
-                    <circle cx="6.5" cy="6.5" r="2.5" stroke="currentColor" strokeWidth="1"/>
-                    <circle cx="6.5" cy="6.5" r="0.8" fill="currentColor"/>
-                    <line x1="1" y1="6.5" x2="4" y2="6.5" stroke="currentColor" strokeWidth="1"/>
-                    <line x1="9" y1="6.5" x2="12" y2="6.5" stroke="currentColor" strokeWidth="1"/>
-                  </svg>
-                  {modelsLoading ? "SCANNING…" : "FETCH MODELS FROM API"}
-                </button>
-
-                {/* Model count */}
-                {modelList.length > 0 && (
-                  <div style={{
-                    padding: "3px 12px 6px",
-                    fontSize: 11, color: "var(--signal-text-dim)",
-                    letterSpacing: "0.06em",
-                  }}>
-                    {modelList.length} {provider === "openrouter" ? "OpenRouter" : provider === "nanogpt" ? "NanoGPT" : "local"} models
-                  </div>
-                )}
-
-                {/* Model list */}
-                <div style={{ overflowY: "auto", flex: 1 }}>
-                  {!modelsLoading && modelList.length === 0 && (
-                    <div style={{ padding: "12px", color: "var(--signal-text-dim)", fontSize: 13, textAlign: "center" }}>
-                      Press FETCH MODELS to load
-                    </div>
-                  )}
-                  {modelList
-                    .filter((m) =>
-                      !modelSearch ||
-                      m.id.toLowerCase().includes(modelSearch.toLowerCase()) ||
-                      m.name.toLowerCase().includes(modelSearch.toLowerCase())
-                    )
-                    .map((m) => (
-                      <div
-                        key={m.id}
-                        onClick={() => { setModel(m.id); setModelSearch(""); setModelDropdownOpen(false); }}
-                        style={{
-                          padding: "9px 12px",
-                          cursor: "pointer",
-                          borderBottom: "1px solid var(--signal-border)",
-                          background: model === m.id ? "var(--signal-btn-active-bg)" : "transparent",
-                          color: model === m.id ? "var(--signal-btn-active-text)" : "var(--signal-text)",
-                        }}
-                        onMouseEnter={(e) => { if (model !== m.id) e.currentTarget.style.background = "var(--signal-bg-mid)"; }}
-                        onMouseLeave={(e) => { if (model !== m.id) e.currentTarget.style.background = "transparent"; }}
-                      >
-                        <div style={{ fontSize: 13, fontWeight: 600 }}>
-                          {m.name}
-                        </div>
-                        <div style={{ fontSize: 10, opacity: 0.55, marginTop: 2, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                          <span>{m.id}</span>
-                          {m.context && <span>{(m.context / 1000).toFixed(0)}k ctx</span>}
-                          {m.per_token && <span>${(parseFloat(m.per_token) * 1_000_000).toFixed(2)}/1M tok</span>}
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              </div>
-            )}
-          </div>
+          <ModelPicker provider={provider} model={model} onProvider={setProvider} onModel={setModel} t={t} />
         </ModelChip>
         {card && cardId && (
           <span style={{ fontSize: 12, color: "var(--signal-text-dim)", letterSpacing: "0.14em" }}
@@ -1098,6 +911,14 @@ export default function CharacterStudio({
       {genOpen && (
         <div style={{ border: "1px solid var(--signal-border)", background: "var(--signal-bg-panel)", padding: 14, marginBottom: 12,
           display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10, textAlign: "left" }}>
+          <label style={{ fontSize: 11, letterSpacing: "0.08em", gridColumn: "1 / -1" }}>{t.genInstructions || "INSTRUCTIONS FOR THE MODEL"}
+            <textarea value={genInstructions} onChange={(e) => setGenInstructions(e.target.value)} rows={3}
+              placeholder={t.genInstructionsHint || "e.g. Make this card from the lore, but she never lost her sight: write her as able to see."}
+              style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--signal-border)", background: "var(--signal-bg-field)", color: "var(--signal-text)", fontFamily: "inherit", fontSize: 14, letterSpacing: "normal", boxSizing: "border-box", marginTop: 4, resize: "vertical" }} />
+            <span style={{ display: "block", marginTop: 4, letterSpacing: "normal", color: "var(--signal-text-dim)" }}>
+              {t.genInstructionsNote || "Followed even where it departs from the source; the In-depth check keeps the change."}
+            </span>
+          </label>
           <label style={{ fontSize: 11, letterSpacing: "0.08em" }}>STORY POINT
             <input value={storyPoint} onChange={(e) => setStoryPoint(e.target.value)} placeholder="e.g. after the season finale"
               style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--signal-border)", background: "var(--signal-bg-field)", color: "var(--signal-text)", fontFamily: "inherit", boxSizing: "border-box", marginTop: 4 }} />
@@ -1763,10 +1584,3 @@ function FieldLoadingBar() {
   return <div className="signal-bar-running" />;
 }
 
-const inputStyle = {
-  padding: 12,
-  border: "1px solid var(--signal-border)",
-  background: "var(--signal-bg-field)",
-  color: "var(--signal-text)",
-  minWidth: 220,
-};

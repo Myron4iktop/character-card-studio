@@ -335,7 +335,7 @@ export default function ConfigPage({ t = {}, showToast }) {
             { key: "NANOGPT_API_KEY", label: t.nanogptKey || "NanoGPT API Key", placeholder: "sk-...", isKey: true },
             { key: "OPENROUTER_API_KEY", label: t.openrouterKey || "OpenRouter API Key", placeholder: "sk-or-...", isKey: true },
             { key: "NANOGPT_MODEL", label: t.nanogptModel || "Default NanoGPT Model", placeholder: "deepseek/deepseek-v4.1-flash", isKey: false },
-            { key: "OPENROUTER_MODEL", label: t.openrouterModel || "Default OpenRouter Model", placeholder: "openai/gpt-4o-mini", isKey: false },
+            { key: "OPENROUTER_MODEL", label: t.openrouterModel || "Default OpenRouter Model", placeholder: "deepseek/deepseek-v4.1-flash-1017", isKey: false },
             { key: "LOCAL_OPENAI_BASE_URL", label: "Local Server Base URL", placeholder: "http://localhost:1234/v1", isKey: false },
             { key: "LOCAL_MODEL", label: "Local Model Name", placeholder: "local-model", isKey: false },
             { key: "LOCAL_API_KEY", label: "Local API Key (if required)", placeholder: "local", isKey: true },

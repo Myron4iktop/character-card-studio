@@ -66,7 +66,7 @@ OPENROUTER_URL   = "https://openrouter.ai/api/v1/chat/completions"
 # Defaults only. The values saved in Config (.env) are read at call time, so changing them
 # in the UI applies immediately, no restart needed.
 NANOGPT_MODEL    = "deepseek/deepseek-v4.1-flash"   # fast, non-thinking: generation makes many calls
-OPENROUTER_MODEL = "z-ai/glm-4.7"
+OPENROUTER_MODEL = "deepseek/deepseek-v4.1-flash-1017"
 OPENROUTER_ENABLE_REASONING = True
 TEMPERATURE      = 0.7
 LOCAL_BASE_URL   = "http://localhost:1234/v1"
@@ -839,10 +839,14 @@ def generate_full_card(
     if deep:
         _progress(options, "Checking the card against the bible (3/3)...")
         try:
+            ins = instructions_of(options)
+            check_system = CHECK_SYSTEM + (
+                "\n\nThe author asked for these deliberate changes from the source. A difference from the bible that "
+                "comes from them is intended: do NOT fix or report it.\nAUTHOR'S INSTRUCTIONS: " + ins if ins else "")
             check = _request(provider, model,
                              "CHARACTER BIBLE:\n" + json.dumps(bible, ensure_ascii=False, indent=1)
                              + "\n\nCARD:\n" + json.dumps(result, ensure_ascii=False, indent=1),
-                             system=CHECK_SYSTEM)
+                             system=check_system)
             applied = apply_card_fixes(result, check.get("fixes") or {})
             result["_check_issues"] = [str(x) for x in (check.get("issues") or [])][:12]
             _log_dim(f"  check pass: {applied} fix(es)")
@@ -926,6 +930,11 @@ def _fic_note(source):
             "truth for this character. Use canon only to fill gaps the fan fiction leaves open.")
 
 
+def instructions_of(options):
+    """The user's free-form note for this generation ("…but change one thing from the lore"), trimmed."""
+    return str((options or {}).get("instructions") or "").strip()[:2000]
+
+
 def _story_point_note(options):
     sp = str(options.get("story_point") or "").strip()
     return f"\n\nSTORY POINT: describe the character as of: {sp}. Ignore facts from later in their story." if sp else ""
@@ -991,6 +1000,11 @@ def card_system_prompt(source, options):
                      "Ali:Chat style: each block shows {{char}} answering, revealing traits through action and dialogue.")
     else:
         extra.append("- STYLE: prose. Description in short paragraphs (appearance, personality, mannerisms).")
+    ins = instructions_of(options)
+    if ins:
+        extra.append("- AUTHOR'S INSTRUCTIONS (they take priority over staying canon-consistent and over the no-invention "
+                     "rule: where they change a fact from the source, write the changed version consistently in every "
+                     "field, including first_mes and the examples): " + ins)
     extra_txt = "\n".join(extra)
     return f"""{CHARACTER_CARD_DEFINITION}
 

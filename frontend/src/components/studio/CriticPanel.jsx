@@ -6,12 +6,14 @@
  *   REWRITE          a line fix or a sweep problem -> the paragraph rewritten with the fix applied
  */
 import { useEffect, useState } from "react";
-import { startCritique, listCritiques, getCritique, deleteCritique, startSweep, rewritePassage, getJob, getPresets, scanProject } from "../../lib/api";
+import { startCritique, listCritiques, getCritique, deleteCritique, startSweep, rewritePassage, getJob, scanProject } from "../../lib/api";
 import ProseScanModal from "./ProseScan";
 import { markBusy } from "../../lib/leaveGuard";
 import { DEFAULT_MODELS, btnPrimary, btnTool, headingStyle, hint, input, label, panelStyle, toolbarGrid } from "./textUi";
 import Divider from "../shared/Divider";
 import SelectMenu from "../shared/SelectMenu";
+import ModelPicker from "../shared/ModelPicker";
+import { useModelChoice } from "../../lib/modelChoice";
 
 function ScoreBar({ s }) {
   const v = Math.max(0, Math.min(10, Number(s.score) || 0));
@@ -166,8 +168,7 @@ function CritiqueBody({ c, full, projectId, provider, model }) {
 export default function CriticPanel({ project, parallel = 3, showToast, setError, t = {} }) {
   const [critScope, setCritScope] = useState("all");
   const [critFocus, setCritFocus] = useState("");
-  const [critProvider, setCritProvider] = useState("nanogpt");
-  const [critModel, setCritModel] = useState(DEFAULT_MODELS.nanogpt);
+  const { provider: critProvider, model: critModel, setProvider: setCritProvider, setModel: setCritModel } = useModelChoice("critic", "critic");
   const [critJobId, setCritJobId] = useState(null);
   const [critJob, setCritJob] = useState(null);
   const [critiques, setCritiques] = useState([]);
@@ -187,7 +188,6 @@ export default function CriticPanel({ project, parallel = 3, showToast, setError
 
   useEffect(() => { markBusy("critic", !!critJobId); return () => markBusy("critic", false); }, [critJobId]);
   useEffect(() => {
-    getPresets().then((p) => { if (p?.critic?.model) { setCritProvider(p.critic.provider || "nanogpt"); setCritModel(p.critic.model); } }).catch(() => {});
   }, []);
   useEffect(() => {
     setCritView(null); setCritOpen(false); setCritScope("all");
@@ -299,11 +299,7 @@ export default function CriticPanel({ project, parallel = 3, showToast, setError
             style={{ ...input, width: "100%", display: "inline-flex", justifyContent: "space-between", gap: 8, fontWeight: 400, letterSpacing: "0.04em", textAlign: "left" }} />
           <div style={label}>MODEL</div>
           <div style={{ display: "flex", gap: 6 }}>
-            <SelectMenu label="Critic provider" value={critProvider} width={200}
-              onChange={(v) => { setCritProvider(v); setCritModel(DEFAULT_MODELS[v] || ""); }}
-              options={[{ value: "nanogpt", label: "NanoGPT" }, { value: "openrouter", label: "OpenRouter" }, { value: "local", label: "Local" }]}
-              style={{ ...input, width: "auto", display: "inline-flex", justifyContent: "space-between", gap: 8, fontWeight: 400, letterSpacing: "0.04em", textAlign: "left" }} />
-            <input style={{ ...input, flex: 1, minWidth: 0 }} list="text-models" value={critModel} onChange={(e) => setCritModel(e.target.value)} placeholder="Model" aria-label="Critic model" />
+            <ModelPicker provider={critProvider} model={critModel} onProvider={setCritProvider} onModel={setCritModel} compact />
           </div>
           <div style={hint}>A stronger model gives sharper critique; the whole text takes one call per part plus one.</div>
           <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>

@@ -35,7 +35,7 @@ from flask import Blueprint, jsonify, request
 import database as D
 import generator as G
 import text_module as T
-from generator import _request, list_of, request_text, text_of, tidy_text
+from generator import _resolve_provider, _request, list_of, request_text, text_of, tidy_text
 
 bp = Blueprint("helper", __name__)
 
@@ -701,7 +701,7 @@ def api_helper_chat():
     if len(msg) > 6000:                  # said out loud instead of silently cutting the user's text
         return jsonify({"error": f"That message is {len(msg):,} characters; the limit is 6,000. Put long text in TEXT or "
                                  "LORE (or a card) and ask about it here."}), 400
-    provider, model = d.get("provider") or "nanogpt", d.get("model") or ""
+    provider, model = _resolve_provider(d.get("provider") or ""), d.get("model") or ""
     chat_id = d.get("chat_id")
     ctxd = d.get("context") if isinstance(d.get("context"), dict) else {}
     if chat_id and not _q("SELECT id FROM helper_chats WHERE id=?", (int(chat_id),), one=True):

@@ -16,7 +16,7 @@ import re
 from flask import Blueprint, jsonify, request
 
 import text_module as T
-from generator import _request, request_text, text_of
+from generator import _resolve_provider, _request, request_text, text_of
 from preview import format_structured_profile_text
 
 bp = Blueprint("assist_tools", __name__)
@@ -82,7 +82,7 @@ def api_trim():
     kind = "character card field" if d.get("kind") == "card_field" else "lorebook entry"
     what = f"{kind} '{d.get('field') or ''}' of {d.get('name') or 'a character'}".strip()
     try:
-        res = _ask(d.get("provider") or "nanogpt", d.get("model") or "",
+        res = _ask(_resolve_provider(d.get("provider") or ""), d.get("model") or "",
                    f"WHAT THIS IS: {what}\n\nTEXT:\n{text[:12000]}",
                    TRIM_SYSTEM.format(kind=kind, target=target, words=int(target * 0.75)), "text")
     except Exception as e:
@@ -143,7 +143,7 @@ def api_interview():
     msgs = msgs[-MAX_TURNS:]
     transcript = "\n".join(f"{'INTERVIEWER' if m.get('role') == 'user' else name.upper()}: {str(m['content'])[:MAX_MSG]}"
                            for m in msgs)
-    provider, model = d.get("provider") or "nanogpt", d.get("model") or ""
+    provider, model = _resolve_provider(d.get("provider") or ""), d.get("model") or ""
     try:
         if d.get("check"):
             if not msgs:

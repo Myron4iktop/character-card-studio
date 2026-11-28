@@ -42,14 +42,14 @@ import { markBusy } from "../../lib/leaveGuard";
 import { DEFAULT_MODELS, btn, btnPrimary, btnSm, btnTool, headingStyle, hint, input, label, panelStyle, toolbarGrid } from "./textUi";
 import Divider from "../shared/Divider";
 import SelectMenu from "../shared/SelectMenu";
+import ModelPicker from "../shared/ModelPicker";
+import { useModelChoice } from "../../lib/modelChoice";
 import {
-  getJob, fetchModels,
-  textIngest, textIngestFile, textIngestUrls, appendText,
+  getJob, textIngest, textIngestFile, textIngestUrls, appendText,
   listTextProjects, getTextProject, deleteTextProject, rechunkTextProject,
   startTextExtract, patchTextEntity, deleteTextEntity, mergeTextEntities, commitTextProject,
   restoreTextEntity, emptyTextTrash, getTextRecap, saveTextRecap, saveRecapPosition, setLoreCutoff, setOftenHere, getRelationGraph, textEntityToSource, makeNarratorCard, startCastCards, writeRecapAI,
-  getPresets,
-} from "../../lib/api";
+  } from "../../lib/api";
 
 const ENTITY_TYPES = ["character", "place", "faction", "event", "item", "ability", "concept"];
 const SOURCE_TABS = ["paste", "file", "url"];
@@ -180,10 +180,7 @@ export default function TextStudio({ t = {}, showToast, onOpenLore, onMakeCard, 
   const [deleteConfirm, setDeleteConfirm] = useState(null);
 
   // model
-  const [provider, setProvider] = useState("nanogpt");
-  const [model, setModel] = useState(DEFAULT_MODELS.nanogpt);
-  const [modelList, setModelList] = useState([]);
-  const [modelsLoading, setModelsLoading] = useState(false);
+  const { provider, model, setProvider, setModel } = useModelChoice("text", "extract");
   const [condense, setCondense] = useState(true);
   const [mode, setMode] = useState("deep"); // "deep" | "quick"
   const [force, setForce] = useState(false);
@@ -226,9 +223,6 @@ export default function TextStudio({ t = {}, showToast, onOpenLore, onMakeCard, 
 
   useEffect(() => {
     loadProjects();
-    getPresets().then((p) => {          // Config → Model presets
-      if (p?.extract?.model) { setProvider(p.extract.provider || "nanogpt"); setModel(p.extract.model); }
-    }).catch(() => {});
   }, []);
 
   async function loadProjects() {
@@ -281,12 +275,6 @@ export default function TextStudio({ t = {}, showToast, onOpenLore, onMakeCard, 
     }, 1000);
     return () => clearInterval(iv);
   }, [jobId]);
-
-  async function handleFetchModels() {
-    setModelsLoading(true);
-    try { setModelList(await fetchModels(provider)); } catch (e) { setError(e.message); }
-    finally { setModelsLoading(false); }
-  }
 
   async function handleIngest() {
     setError(""); setBusy(true);
@@ -871,19 +859,7 @@ export default function TextStudio({ t = {}, showToast, onOpenLore, onMakeCard, 
             </div>
 
             <div style={label}>PROVIDER / MODEL</div>
-            <div style={{ display: "flex", gap: 8 }}>
-              <SelectMenu label="Provider" value={provider} width={200}
-                onChange={(v) => { setProvider(v); setModel(DEFAULT_MODELS[v] || ""); setModelList([]); }}
-                options={[{ value: "nanogpt", label: "NanoGPT" }, { value: "openrouter", label: "OpenRouter" }, { value: "local", label: "Local" }]}
-                style={{ ...input, width: "auto", display: "inline-flex", justifyContent: "space-between", gap: 8, fontWeight: 400, letterSpacing: "0.04em", textAlign: "left" }} />
-              <input style={{ ...input, flex: 1, minWidth: 0 }} list="text-models" value={model} onChange={(e) => setModel(e.target.value)} placeholder="Model (optional)" />
-              <datalist id="text-models">{modelList.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</datalist>
-            </div>
-            <button className="signal-btn signal-fetch-btn" onClick={handleFetchModels} disabled={modelsLoading} style={{
-              width: "100%", marginTop: 6, padding: "8px 12px", border: "1px solid var(--signal-border)", fontFamily: "inherit",
-              fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", cursor: modelsLoading ? "not-allowed" : "pointer" }}>
-              {modelsLoading ? "SCANNING…" : "FETCH MODELS FROM API"}
-            </button>
+            <ModelPicker provider={provider} model={model} onProvider={setProvider} onModel={setModel} t={t} compact />
 
             <Divider label="EXTRACTION" style={{ marginTop: 16 }} />
             <div style={{ display: "flex", gap: 8 }}>

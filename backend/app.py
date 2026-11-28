@@ -125,6 +125,7 @@ from database import (
 )
 
 from generator import (
+    _resolve_provider,
     generate_full_card,
     regenerate_single_field,
     generate_lore_entry,
@@ -753,13 +754,14 @@ def api_generate_start():
         data = request.get_json(force=True) or {}
 
         source_id = data.get("source_id")
-        provider = data.get("provider", "nanogpt")
-        model = data.get("model") or os.getenv("NANOGPT_MODEL", "deepseek/deepseek-v4.1-flash")
+        provider = _resolve_provider(data.get("provider") or "")
+        model = data.get("model") or ""     # empty: the chosen provider's own default (Config -> API Keys)
 
         if not source_id:
             return jsonify({"error": "Missing source_id"}), 400
 
-        options = {k: data.get(k) for k in ("story_point", "user_role", "token_target", "style", "deep", "greeting_style")
+        options = {k: data.get(k) for k in ("story_point", "user_role", "token_target", "style", "deep", "greeting_style",
+                                            "instructions")
                    if data.get(k) not in (None, "")}
         if data.get("lore_project_id"):
             options["lore_aware"] = True
@@ -781,7 +783,7 @@ def api_generate_batch():
     try:
         data = request.get_json(force=True) or {}
         urls = [u.strip() for u in data.get("urls", []) if u.strip()]
-        provider = data.get("provider", "nanogpt")
+        provider = _resolve_provider(data.get("provider") or "")
         model = data.get("model", "")
 
         if not urls:
@@ -907,7 +909,7 @@ def api_generate_card():
         data = request.get_json(force=True)
 
         source_id = data.get("source_id")
-        provider = data.get("provider", "nanogpt")
+        provider = _resolve_provider(data.get("provider") or "")
         model = data.get("model", "")
 
         if not source_id:
@@ -1698,7 +1700,7 @@ def api_text_cast_cards(pid):
     eids = [int(x) for x in (data.get("ids") or [e["id"] for e in TM.main_cast(pid)])][:8]
     if not eids:
         return jsonify({"error": "No kept main characters. Keep some characters (main tier) or pick them."}), 400
-    provider = data.get("provider") or "nanogpt"
+    provider = _resolve_provider(data.get("provider") or "")
     model = data.get("model") or ""
     options = {k: data.get(k) for k in ("user_role", "token_target", "style", "deep", "story_point", "greeting_style") if data.get(k)}
     job_id = create_job()
@@ -1714,7 +1716,7 @@ def api_generate_cast():
         data = request.get_json(force=True) or {}
         card_ids = data.get("card_ids", [])
         cast_name = data.get("cast_name", "Cast Card").strip()
-        provider = data.get("provider", "nanogpt")
+        provider = _resolve_provider(data.get("provider") or "")
         model = data.get("model", "")
 
         if not card_ids or len(card_ids) < 2:

@@ -22,7 +22,7 @@ import threading
 from flask import Blueprint, jsonify, request
 
 from database import save_lore_entry, save_source
-from generator import _ensure_list, generate_lore_entry, list_of, text_of
+from generator import _resolve_provider, _ensure_list, generate_lore_entry, list_of, text_of
 from lore_tools import lorebook_entries
 from preview import character_book_from_items, world_info_book
 
@@ -39,7 +39,7 @@ def api_lore_multi():
     try:
         data = request.get_json(force=True) or {}
         urls = [u.strip() for u in data.get("urls", []) if u.strip()]
-        provider = data.get("provider", "nanogpt")
+        provider = _resolve_provider(data.get("provider") or "")
         model = data.get("model", "")
         project_id = data.get("project_id")
         deep = bool(data.get("deep"))
@@ -119,7 +119,7 @@ def api_lore_single():
     try:
         data = request.get_json(force=True) or {}
         url = data.get("url", "").strip()
-        provider = data.get("provider", "nanogpt")
+        provider = _resolve_provider(data.get("provider") or "")
         model = data.get("model", "")
         project_id = data.get("project_id")
         deep = bool(data.get("deep"))
@@ -201,7 +201,7 @@ def api_lore_crawl_start():
         seed_url = data.get("seed_url", "").strip()
         max_pages = int(data.get("max_pages", 10))
         max_depth = int(data.get("max_depth", 1))
-        provider = data.get("provider", "nanogpt")
+        provider = _resolve_provider(data.get("provider") or "")
         model = data.get("model", "")
         purpose = data.get("purpose", "Create a general lorebook")
         criteria = data.get("criteria", "Must be a meaningful lore page")
@@ -355,7 +355,7 @@ def api_generate_lore_entry():
         prompt_text = data.get("prompt", "").strip()
         title = data.get("title", "").strip()
         entry_type = data.get("entry_type", "concept")
-        provider = data.get("provider", "nanogpt")
+        provider = _resolve_provider(data.get("provider") or "")
         model = data.get("model", "")
         project_id = data.get("project_id")
 

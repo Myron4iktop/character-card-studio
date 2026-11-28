@@ -68,15 +68,16 @@ import { markBusy } from "../../lib/leaveGuard";
 import { QuickRepliesButton, StoryExportsButton, TrimButton } from "./AssistPanels";
 import { onHelperChange, registerHelperFlush, setHelperContext } from "../../lib/helperBus";
 import ModelChip from "../shared/ModelChip";
+import ModelPicker from "../shared/ModelPicker";
+import { useModelChoice } from "../../lib/modelChoice";
 import SelectMenu from "../shared/SelectMenu";
 import { AdvancedWI, BudgetMeter, EntryHints, LinksPanel, SimulatorPanel, TrashPanel, ENTRY_TOKEN_SOFT_LIMIT } from "./LoreTools";
 import { isAlwaysOn } from "../../lib/loreEntries";
 import {
   startLoreSingle, startLoreMulti, getLoreEntry,
-  updateLoreEntry, deleteLoreEntry, exportLorebook, exportDeepLore, getJob, fetchModels, pushLoreToST,
+  updateLoreEntry, deleteLoreEntry, exportLorebook, exportDeepLore, getJob, pushLoreToST,
   listLoreProjects, createLoreProject, renameLoreProject, deleteLoreProject,
-  newLoreEntry, generateLoreEntry, moveEntryToProject, clearLoreProject, cleanLoreKeywords, getPresets,
-  restoreLoreEntry, importLorebook,
+  newLoreEntry, generateLoreEntry, moveEntryToProject, clearLoreProject, cleanLoreKeywords, restoreLoreEntry, importLorebook,
 } from "../../lib/api";
 
 // list badges: problems that make an entry useless or noisy in SillyTavern
@@ -95,8 +96,7 @@ function loreIssues(e, dupTitles) {
 const ENTRY_TYPES = ["character", "place", "faction", "event", "item", "ability", "concept", "other"];
 
 export default function LoreStudio({ url, setUrl, t = {}, showToast, focus, clearFocus }) {
-  const [provider, setProvider] = useState("nanogpt");
-  const [model, setModel] = useState("");
+  const { provider, model, setProvider, setModel } = useModelChoice("lore", "lore");
   const [deep, setDeep] = useState(false); // multi-pass extraction (more entries, slower)
   const [crawlMode, setCrawlMode] = useState("single"); // "single" | "multi" | "crawl"
   const [multiUrls, setMultiUrls] = useState(["", ""]); // for multi mode
@@ -114,11 +114,6 @@ export default function LoreStudio({ url, setUrl, t = {}, showToast, focus, clea
   const [saving, setSaving] = useState(false);
   const [newKeyword, setNewKeyword] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState(null);
-  const [modelList, setModelList] = useState([]);
-  const [modelSearch, setModelSearch] = useState("");
-  const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
-  const [modelsLoading, setModelsLoading] = useState(false);
-  const modelRef = React.useRef(null);
   const [filterType, setFilterType] = useState("all");
   const [search, setSearch] = useState("");
   const [projects, setProjects] = useState([]);
@@ -172,26 +167,6 @@ export default function LoreStudio({ url, setUrl, t = {}, showToast, focus, clea
     }, 1000);
     return () => clearInterval(interval);
   }, [jobId]);
-
-  React.useEffect(() => {
-    function handleClick(e) {
-      if (modelRef.current && !modelRef.current.contains(e.target)) {
-        setModelDropdownOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, []);
-
-  async function loadModels(prov) {
-    setModelsLoading(true);
-    setModelList([]);
-    try {
-      const models = await fetchModels(prov);
-      setModelList(models);
-    } catch (e) { console.error(e); }
-    finally { setModelsLoading(false); }
-  }
 
   function addMultiUrl() { setMultiUrls(prev => [...prev, ""]); }
   function removeMultiUrl(i) { setMultiUrls(prev => prev.filter((_, idx) => idx !== i)); }
@@ -265,7 +240,6 @@ export default function LoreStudio({ url, setUrl, t = {}, showToast, focus, clea
 
   useEffect(() => {
     loadProjects(); loadEntries();
-    getPresets().then((p) => { if (p?.lore?.model) { setProvider(p.lore.provider || "nanogpt"); setModel(p.lore.model); } }).catch(() => {});
   }, []);
   useEffect(() => {
     activeProjectRef.current = activeProject;
@@ -584,57 +558,7 @@ export default function LoreStudio({ url, setUrl, t = {}, showToast, focus, clea
         {crawlMode !== "single" && <div style={{ flex: 1 }} />}
         <span aria-hidden="true" className="sui-toolbar-sep" />
         <ModelChip provider={provider} model={model} t={t}>
-          <SelectMenu label="Provider" value={provider} onChange={setProvider} options={[{ value: "nanogpt", label: "NanoGPT" }, { value: "openrouter", label: "OpenRouter" }, { value: "local", label: "Local (OpenAI-compatible)" }]}
-            style={{ ...inputStyle, width: "auto", display: "inline-flex", justifyContent: "space-between", gap: 8, fontWeight: 400, letterSpacing: "0.04em" }} width={240} />
-          {/* Model picker */}
-          <div ref={modelRef} style={{ position: "relative", width: 220 }}>
-            <div style={{ display: "flex", border: "1px solid var(--signal-border)", background: "var(--signal-bg-input)" }}>
-              <input
-                value={modelDropdownOpen ? modelSearch : (model || "")}
-                onChange={e => { setModelSearch(e.target.value); setModel(e.target.value); }}
-                onFocus={() => { setModelDropdownOpen(true); setModelSearch(model || ""); }}
-                placeholder="Model (optional)"
-                style={{ flex: 1, padding: "10px 10px", border: "none", background: "transparent", color: "var(--signal-text)", fontFamily: "inherit", fontSize: "inherit", outline: "none", minWidth: 0 }}
-              />
-              <button
-                onClick={() => { if (modelDropdownOpen) { setModelDropdownOpen(false); } else { setModelDropdownOpen(true); } }}
-                style={{ padding: "0 12px", border: "none", borderLeft: "1px solid var(--signal-border)", background: "var(--signal-bg-mid)", cursor: "pointer", color: "var(--signal-text)", fontSize: 12 }}
-              >
-                {modelDropdownOpen ? "▴" : "▾"}
-              </button>
-            </div>
-            {modelDropdownOpen && (
-              <div style={{ position: "absolute", top: "100%", left: 0, right: 0, background: "var(--signal-bg-panel)", border: "1px solid var(--signal-border)", borderTop: "none", zIndex: 500, display: "flex", flexDirection: "column", maxHeight: 320 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderBottom: "1px solid var(--signal-border)", background: "var(--signal-bg-mid)" }}>
-                  <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><circle cx="5.5" cy="5.5" r="4.5" stroke="#888" strokeWidth="1.2"/><line x1="9" y1="9" x2="12" y2="12" stroke="#888" strokeWidth="1.2" strokeLinecap="round"/></svg>
-                  <input autoFocus value={modelSearch} onChange={e => setModelSearch(e.target.value)} placeholder="Search models..." style={{ flex: 1, border: "none", background: "transparent", color: "var(--signal-text)", fontFamily: "inherit", fontSize: 13, outline: "none" }} />
-                </div>
-                <button
-                  onClick={() => loadModels(provider)}
-                  disabled={modelsLoading}
-                  className={modelsLoading ? "signal-fetch-btn signal-fetch-btn-loading" : "signal-fetch-btn"}
-                  style={{ margin: "8px 10px 4px", padding: "8px 12px", border: "1px solid var(--signal-border)", cursor: modelsLoading ? "not-allowed" : "pointer", fontFamily: "inherit", fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
-                >
-                  <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><circle cx="6.5" cy="6.5" r="5.5" stroke="currentColor" strokeWidth="1"/><circle cx="6.5" cy="6.5" r="2.5" stroke="currentColor" strokeWidth="1"/><circle cx="6.5" cy="6.5" r="0.8" fill="currentColor"/><line x1="1" y1="6.5" x2="4" y2="6.5" stroke="currentColor" strokeWidth="1"/><line x1="9" y1="6.5" x2="12" y2="6.5" stroke="currentColor" strokeWidth="1"/></svg>
-                  {modelsLoading ? "SCANNING…" : "FETCH MODELS FROM API"}
-                </button>
-                {modelList.length > 0 && <div style={{ padding: "3px 12px 6px", fontSize: 11, color: "var(--signal-text-dim)" }}>{modelList.length} models available</div>}
-                <div style={{ overflowY: "auto", flex: 1 }}>
-                  {!modelsLoading && modelList.length === 0 && <div style={{ padding: "12px", color: "var(--signal-text-dim)", fontSize: 13, textAlign: "center" }}>Press FETCH MODELS to load</div>}
-                  {modelList.filter(m => !modelSearch || m.id.toLowerCase().includes(modelSearch.toLowerCase()) || m.name.toLowerCase().includes(modelSearch.toLowerCase())).map(m => (
-                    <div key={m.id} onClick={() => { setModel(m.id); setModelSearch(""); setModelDropdownOpen(false); }}
-                      style={{ padding: "9px 12px", cursor: "pointer", borderBottom: "1px solid var(--signal-border)", background: model === m.id ? "var(--signal-btn-active-bg)" : "transparent", color: model === m.id ? "var(--signal-btn-active-text)" : "var(--signal-text)" }}
-                      onMouseEnter={e => { if (model !== m.id) e.currentTarget.style.background = "var(--signal-bg-mid)"; }}
-                      onMouseLeave={e => { if (model !== m.id) e.currentTarget.style.background = "transparent"; }}
-                    >
-                      <div style={{ fontSize: 13, fontWeight: 600 }}>{m.name}</div>
-                      <div style={{ fontSize: 11, opacity: 0.55, marginTop: 2 }}>{m.id}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          <ModelPicker provider={provider} model={model} onProvider={setProvider} onModel={setModel} t={t} />
         </ModelChip>
         <span style={{ fontSize: 12, color: "var(--signal-text-dim)", letterSpacing: "0.14em", textTransform: "uppercase", whiteSpace: "nowrap" }}>
           {entries.length} {entries.length === 1 ? "entry" : "entries"}
