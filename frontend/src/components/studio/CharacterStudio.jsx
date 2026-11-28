@@ -401,6 +401,29 @@ export default function CharacterStudio({
     }
   }
 
+  // Android app only: open the wiki in the app's own browser; the page the user picks comes back as a source.
+  const canBrowse = typeof window !== "undefined" && !!window.CCSAndroid;
+  function handleBrowse() {
+    setError("");
+    try { window.CCSAndroid.postMessage(JSON.stringify({ t: "browse", url: url.trim() })); }
+    catch (e) { setError(e.message || String(e)); }
+  }
+  useEffect(() => {
+    function onClipped(e) {
+      const d = e.detail || {};
+      if (d.error) { setError(d.error); return; }
+      if (!d.source_id || !d.source) return;
+      setCard(null); setCardId(null); setMainJob(null); setError("");
+      setUrl(d.source.url || "");
+      setSource(d.source);
+      setSourceId(d.source_id);
+      const infoboxImg = d.source?.normalized?.infobox_image;
+      if (infoboxImg && !imageFile) setImageUrl(getImageProxyUrl(infoboxImg));
+    }
+    window.addEventListener("ccs-clipped", onClipped);
+    return () => window.removeEventListener("ccs-clipped", onClipped);
+  });
+
   async function handleGenerate() {
     if (!sourceId) return;
 
@@ -846,6 +869,12 @@ export default function CharacterStudio({
         <button onClick={handleScrape} disabled={loading} className="signal-btn" style={{ ...buttonStyle, whiteSpace: "nowrap" }}>
           {loading ? (t.working || "Working...") : (t.scrape || "Scrape")}
         </button>
+        {canBrowse && (
+          <button onClick={handleBrowse} disabled={loading} className="signal-btn" style={{ ...buttonStyle, whiteSpace: "nowrap" }}
+            title="Open the wiki in the app's browser, go to the character's page, then tap USE THIS PAGE">
+            {t.browse || "Browse"}
+          </button>
+        )}
         <button onClick={handleGenerate} disabled={loading || !sourceId} className="signal-btn signal-btn-active" style={{ ...buttonStyle, whiteSpace: "nowrap" }}>
           {t.generateCard || "Generate Card"}
         </button>

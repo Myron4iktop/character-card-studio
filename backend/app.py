@@ -136,7 +136,7 @@ from generator import (
 )
 from preview import (build_export_card_json, build_export_card_v3, format_structured_profile_text, normalise_lore_items,
                      character_book_from_items, world_info_book)
-from scraper import scrape_url, WikiBlocked
+from scraper import scrape_url, source_from_html, WikiBlocked
 import threading
 import uuid
 
@@ -902,6 +902,24 @@ def api_scrape():
         return jsonify({"error": str(e)}), 400          # the wiki refused us; nothing crashed here
     except Exception as e:
         print("SCRAPE ERROR:", repr(e))
+        return jsonify({"error": str(e)}), 500
+
+
+@app.post("/api/scrape/html")
+def api_scrape_html():
+    """A page the user opened and clipped in the app's own browser: {url, title, html}. Nothing is fetched."""
+    try:
+        data = request.get_json(force=True) or {}
+        url = str(data.get("url") or "").strip()
+        html = str(data.get("html") or "")
+        if not url or not html.strip():
+            return jsonify({"error": "Missing url or html"}), 400
+        source = source_from_html(url, html, str(data.get("title") or ""))
+        source_id = save_source(source)
+        log_ok(f"Clipped page saved  →  {url}  id={source_id}")
+        return jsonify({"source_id": source_id, "source": source})
+    except Exception as e:
+        print("CLIP ERROR:", repr(e))
         return jsonify({"error": str(e)}), 500
 
 

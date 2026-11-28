@@ -840,6 +840,57 @@ def scrape_url(url: str, session: Optional[requests.Session] = None) -> Dict[str
     }
 
 
+# --------------------------------------------------------------------------------------------------
+# Pages the user opened and clipped themselves (the Android app's in-app browser).
+
+_KEEP_WRAPPED_CLASSES = {"wds-tabber", "wds-tab__content", "portable-infobox", "gallery", "navbox"}
+
+
+def _flatten_for_sections(content: Tag) -> None:
+    """A page as a browser renders it can nest the article's headings in wrappers (MediaWiki's
+    div.mw-heading, a mobile skin's collapsible sections), while extract_sections reads headings that
+    are direct children, as in the API's output. Unwrap plain wrappers until they are; infoboxes, tabs,
+    galleries and navboxes stay whole (parse_page handles those, or drops them as noise)."""
+    for wrapper in content.select("div.mw-heading"):
+        wrapper.unwrap()
+    for _ in range(6):
+        changed = False
+        for child in list(iter_section_nodes(content)):
+            if child.name in {"h2", "h3", "h4", "p", "ul", "ol", "dl", "aside", "table", "figure"}:
+                continue
+            if set(child.get("class") or []) & _KEEP_WRAPPED_CLASSES:
+                continue
+            if child.name in {"div", "section", "article"} and child.find(["h2", "h3", "h4", "p", "ul", "ol", "dl"]):
+                child.unwrap()
+                changed = True
+        if not changed:
+            break
+
+
+def source_from_html(url: str, html: str, title: str = "") -> Dict[str, Any]:
+    """Build a source from a page's HTML, the same shape scrape_url returns, without fetching anything."""
+    url = (url or "").strip().split("#")[0]
+    soup = BeautifulSoup(html or "", "html.parser")
+    content = soup.select_one(".mw-parser-output") or soup.select_one("main") or soup
+    _flatten_for_sections(content)
+    html = str(content)
+    title = (title or "").strip() or text_from_node(soup.select_one("h1") or soup.title or soup) or "Untitled"
+    parsed = parse_page(html, fallback_title=title, url=url)
+    fandom = re.match(r"^(https?://[^/]+\.fandom\.com)", url)
+    wiki_base = fandom.group(1) if fandom else (re.match(r"^(https?://[^/]+)", url).group(1) if re.match(r"^(https?://[^/]+)", url) else "")
+    return {
+        "wiki_base": wiki_base,
+        "page_name": title,
+        "url": url,
+        "title": title,
+        "raw_html": html,
+        "raw_infobox": parsed["infobox"],
+        "raw_sections": parsed["raw_sections"],
+        "uncategorized_sections": parsed.get("uncategorized_sections", {}),
+        "normalized": parsed,
+    }
+
+
 if __name__ == "__main__":
     example_url = "https://example.fandom.com/wiki/Ivy"
     result = scrape_url(example_url)
