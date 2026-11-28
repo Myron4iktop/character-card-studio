@@ -69,6 +69,7 @@ def _ask_text(provider, model, prompt, system, key):
     """generator.request_text through this module's _request (so a stand-in model in tests is used too)."""
     return request_text(provider, model, prompt, system, key, call=lambda *a, **k: _request(*a, **k))
 from lore_extract import extract_chunk_deep, norm_origin, norm_relations
+from scraper import API_USER_AGENT          # wiki APIs: the app's real name, as the scraper sends it
 
 bp = Blueprint("text_module", __name__)
 _create_job = None
@@ -666,7 +667,8 @@ def fetch_wiki_page(url: str):
     """(title, text) through the wiki's own API, or None when the URL is not a MediaWiki page or the API fails."""
     for api, q in wiki_api_candidates(url):
         try:
-            r = requests.get(api, params=q, headers={"User-Agent": USER_AGENT}, timeout=30)
+            r = requests.get(api, params=q, headers={"User-Agent": API_USER_AGENT, "Accept": "application/json"},
+                             timeout=30)
             if r.status_code != 200:
                 continue
             data = r.json()

@@ -78,6 +78,12 @@ def _app_version() -> str:
 
 APP_VERSION = _app_version()
 
+# Wiki APIs get the app's real name, not a browser's. MediaWiki asks API clients to identify
+# themselves, and a request that claims to be Chrome but doesn't connect like Chrome is exactly
+# what bot filters (Fandom's Cloudflare among them) challenge. Seen on Android: the same api.php
+# answered the honest wiki_suggest requests and refused the Chrome-labelled scrape.
+API_USER_AGENT = f"CharacterCardStudio/{APP_VERSION} (+{APP_URL}) python-requests/{requests.__version__}"
+
 SECTION_ALIASES = {
     "appearance": [
         "appearance",
@@ -703,24 +709,24 @@ class WikiBlocked(RuntimeError):
 
 
 def _headers(api: bool = False) -> Dict[str, str]:
-    """A browser sends more than a User-Agent. A lone UA string with no Accept headers is the
-    shape most edge filters treat as a bot, which is where the 403s come from."""
-    h = {
+    """API calls say who we are (see API_USER_AGENT). Plain page fetches, used for non-wiki sites,
+    keep the browser-shaped headers: a lone UA string with no Accept headers is what many sites 403."""
+    if api:
+        return {
+            "User-Agent": API_USER_AGENT,
+            "Accept": "application/json",
+            "Accept-Encoding": "gzip, deflate",  # no brotli decoder in requirements: never advertise br
+        }
+    return {
         "User-Agent": USER_AGENT,
         "Accept-Language": "en-US,en;q=0.9",
-        "Accept-Encoding": "gzip, deflate",      # no brotli decoder in requirements: never advertise br
+        "Accept-Encoding": "gzip, deflate",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Sec-Fetch-Dest": "document",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Site": "none",
+        "Upgrade-Insecure-Requests": "1",
     }
-    if api:
-        # MediaWiki asks API clients to say who they are; it also keeps us out of the generic bucket.
-        h["Accept"] = "application/json,*/*;q=0.8"
-        h["Api-User-Agent"] = f"CharacterCardStudio/{APP_VERSION} (+{APP_URL})"
-    else:
-        h["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
-        h["Sec-Fetch-Dest"] = "document"
-        h["Sec-Fetch-Mode"] = "navigate"
-        h["Sec-Fetch-Site"] = "none"
-        h["Upgrade-Insecure-Requests"] = "1"
-    return h
 
 
 def _get(sess: requests.Session, url: str, *, params=None, api: bool = False, timeout: int = 30):
